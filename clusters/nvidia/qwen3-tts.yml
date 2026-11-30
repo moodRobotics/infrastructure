@@ -1,0 +1,38 @@
+services:
+  qwen3-tts:
+    image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+    container_name: tts-qwen3
+    init: true
+    restart: unless-stopped
+    shm_size: "2gb"
+    ports:
+      - "7014:8000"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - REQUIRE_GPU=true
+      - HF_HOME=/root/.cache/huggingface
+      - PIP_CACHE_DIR=/root/.cache/pip
+      - PYTHONPATH=/app
+      - QWEN_TTS_MODEL=Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+      - PORT=8000
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - /srv/tts/hf-cache:/root/.cache/huggingface
+      - /srv/tts/pip-cache:/root/.cache/pip
+      - /srv/tts/qwen3-server:/app
+    working_dir: /app
+    command: ["/bin/bash", "/app/qwen3-tts.sh"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health | grep -q '\"device\":\"cuda:0\"' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
