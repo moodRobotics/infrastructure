@@ -22,8 +22,7 @@ services:
         constraints:
           - node.hostname == nvidia002
       resources:
-        reservations:
-          devices:
+
             - driver: nvidia
               count: 1
               capabilities: [gpu]
