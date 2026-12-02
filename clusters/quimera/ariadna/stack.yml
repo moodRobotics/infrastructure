@@ -1,0 +1,89 @@
+# Stack de Ariadna para Portainer (Docker Swarm).
+#
+# Autocontenido: se pega tal cual en Portainer, sin variables de entorno ni .env.
+# Lleva las claves en claro (repo privado, mismo criterio que el resto de stacks).
+#
+# Swarm no construye imágenes: deploy.ps1 construye la imagen y la sube a
+# registry.moodrob.com/ariadna/app. Este fichero solo la descarga.
+#
+# NO CAMBIAR tras el primer arranque:
+#   - La contraseña de Postgres: Postgres solo la lee al crear el volumen pgdata.
+#   - CERT_ENCRYPTION_KEY: cifra los certificados guardados; si cambia, no se pueden descifrar.
+#   - JWT_SECRET: si cambia, se cierran todas las sesiones (no se pierde nada más).
+services:
+  app:
+    image: registry.moodrob.com/ariadna/app:latest
+    init: true
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Madrid
+      PORT: "3001"
+      DATABASE_URL: postgres://ariadna:60be2998074c44ec03599a2202946252a4c2819ee501b572@postgres:5432/ariadna
+      JWT_SECRET: 407b7b4297dea09e3d8fb74743db9fd84a5c1f13b937e7882d812ea1e0cda3d4
+      CERT_ENCRYPTION_KEY: 4ca36ef3293fc5a96ae066ea878eb8c02de226f054ae454f92496dedd876c6cb
+      # Fijado aquí para que coincida con el volumen y no se pueda cambiar desde la UI.
+      STORAGE_DIR: /app/server/storage
+    volumes:
+      - storage:/app/server/storage
+      # Chromium (Playwright) necesita /dev/shm grande; Swarm ignora shm_size.
+      - type: tmpfs
+        target: /dev/shm
+        tmpfs:
+          size: 1073741824
+    networks:
+      - ariadna-network
+    ports:
+      - target: 3001
+        published: 3043
+        protocol: tcp
+        mode: ingress
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3001/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    deploy:
+      replicas: 1
+      # Si arranca antes que Postgres, la migración falla y Swarm lo reinicia.
+      restart_policy:
+        condition: any
+        delay: 10s
+      # Los volúmenes son locales al nodo: BD y app van siempre al mismo.
+      placement:
+        constraints:
+          - node.hostname == mood002
+
+  postgres:
+    image: postgres:16
+    environment:
+      TZ: Europe/Madrid
+      POSTGRES_USER: ariadna
+      POSTGRES_PASSWORD: 60be2998074c44ec03599a2202946252a4c2819ee501b572
+      POSTGRES_DB: ariadna
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - ariadna-network
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ariadna -d ariadna']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+        delay: 10s
+      placement:
+        constraints:
+          - node.hostname == mood002
+
+networks:
+  ariadna-network:
+    driver: overlay
+    attachable: true
+
+volumes:
+  pgdata:
+  storage:
