@@ -8,9 +8,9 @@ services:
     environment:
       - LLAMA_ARG_HOST=0.0.0.0
       - LLAMA_ARG_PORT=7003
-      # Descarga/carga automática del modelo GGUF cuantizado en Q4 desde Hugging Face
-      - LLAMA_ARG_HF_REPO=bartowski/GLM-4.6V-Flash-GGUF
-      - LLAMA_ARG_HF_FILE=GLM-4.6V-Flash-Q4_K_M.gguf
+      # Descarga/carga automática del modelo GGUF Q4_K_M desde Hugging Face.
+      # Con el tag ":Q4_K_M" llama.cpp descarga también el mmproj (visión).
+      - LLAMA_ARG_HF_REPO=ggml-org/GLM-4.6V-Flash-GGUF:Q4_K_M
       # Descarga todas las capas posibles a la RTX 3060 Ti
       - LLAMA_ARG_N_GPU_LAYERS=999
       # Contexto moderado para proteger los 8 GB de VRAM al procesar imágenes
